@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MYRA — 2000 Agent + GPU Video Control</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --line: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; display: grid; gap: 14px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    h1 { margin: 0 0 4px; font-size: 1.4rem; }
+    h2 { margin: 0 0 10px; font-size: 1.05rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin: 0; }
+    label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 4px; }
+    input[type="url"], input[type="text"], input[type="password"], textarea, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #0b1220;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    textarea { min-height: 100px; resize: vertical; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+    .row > * { flex: 1 1 150px; }
+    button {
+      padding: 11px 16px;
+      border: none;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      background: var(--accent);
+      color: #082f49;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: #334155;
+      color: var(--text);
+    }
+    .ok { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+    .warn { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .err { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .list { display: grid; gap: 8px; margin-top: 10px; }
+    .item {
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #0b1220;
+      font-size: 0.88rem;
+    }
+    pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 8px 0 0;
+      background: #0b1220;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      font-size: 0.9rem;
+    }
+    .check { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--text); margin-top: 8px; }
+    .check input { width: 18px; height: 18px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>MYRA — Control Panel</h1>
+      <p class="sub">मुख्य ऑर्केस्ट्रेटर AI: <strong>मायरा</strong> • 2,000 स्पेशलिस्ट एजेंट्स पूल</p>
+
+      <label for="apiUrl">Backend API URL (Colab Cloudflare URL / Render URL)</label>
+      <div class="row">
+        <input id="apiUrl" type="url" placeholder="https://your-url.trycloudflare.com" />
+        <button id="checkBtn" class="secondary" type="button">Status जांचें</button>
+      </div>
+
+      <label for="apiToken">Access Token (वैकल्पिक — अगर Colab Secrets में MYRA_ACCESS_TOKEN सेट है)</label>
+      <input id="apiToken" type="password" placeholder="MYRA_ACCESS_TOKEN यहाँ डालें" />
+
+      <p id="healthText" class="sub" style="margin-top:8px;">सर्वर कनेक्ट नहीं है</p>
+    </div>
+
+    <div class="card">
+      <h2>मायरा को काम सौंपें</h2>
+      <label for="taskInput">अपना काम या लक्ष्य लिखें (हिंदी या अंग्रेज़ी में)</label>
+      <textarea id="taskInput" placeholder="जैसे: मेरे YouTube चैनल के लिए हिंदी एनीमे स्टोरी पाइपलाइन बनाओ और बग टेस्ट भी करो"></textarea>
+
+      <div class="row">
+        <div>
+          <label for="agentCount">कितने एजेंट चुनने हैं (1-10)</label>
+          <select id="agentCount">
+            <option value="3">3 एजेंट्स (तेज़)</option>
+            <option value="5" selected>5 एजेंट्स (संतुलित)</option>
+            <option value="8">8 एजेंट्स (गहरा काम)</option>
+            <option value="10">10 एजेंट्स (अधिकतम)</option>
+          </select>
+        </div>
+        <div>
+          <label for="runMode">मोड</label>
+          <select id="runMode">
+            <option value="plan">Plan Only (फ्री टेस्ट — 2000 में से चुनाव)</option>
+            <option value="live">Live AI Run (पूरा काम + QA)</option>
+          </select>
+        </div>
+      </div>
+
+      <label class="check">
+        <input id="qaToggle" type="checkbox" checked />
+        QA Reviewer और ऑटो-फिक्स लूप चालू रखें
+      </label>
+
+      <div class="row">
+        <button id="runBtn" type="button">मायरा को चलाएँ</button>
+      </div>
+    </div>
+
+    <div class="card" id="resultCard" style="display:none;">
+      <div class="row" style="margin-top:0; justify-content:space-between;">
+        <h2 style="margin:0;">परिणाम</h2>
+        <div>
+          <span id="qaBadge" class="badge">QA</span>
+          <button id="copyBtn" class="secondary" type="button" style="padding:5px 10px; font-size:0.8rem;">कॉपी</button>
+        </div>
+      </div>
+      <div id="agentList" class="list"></div>
+      <pre id="finalOutput"></pre>
+    </div>
+
+    <div class="card">
+      <h2>हिंदी स्टोरी / वीडियो रेंडर (Colab GPU)</h2>
+      <label for="vidTitle">वीडियो टाइटल</label>
+      <input id="vidTitle" type="text" value="MYRA Hindi Story Episode 1" />
+
+      <label for="vidInput">कहानी का विषय (Topic Mode) या पूरी हिंदी स्क्रिप्ट (Script Mode)</label>
+      <textarea id="vidInput" placeholder="यहाँ पूरी हिंदी कहानी पेस्ट करें या सिर्फ कहानी का टॉपिक लिखें..."></textarea>
+
+      <div class="row">
+        <div>
+          <label for="vidMode">स्क्रिप्ट मोड</label>
+          <select id="vidMode">
+            <option value="script" selected>मेरी पेस्ट की हिंदी स्क्रिप्ट (फ्री, बिना API)</option>
+            <option value="topic">मायरा 2000-एजेंट से स्क्रिप्ट लिखवाएं</option>
+          </select>
+        </div>
+        <div>
+          <label for="vidRatio">साइज</label>
+          <select id="vidRatio">
+            <option value="16:9" selected>16:9 (YouTube Long)</option>
+            <option value="9:16">9:16 (Shorts / Reels)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="vidVoice">हिंदी आवाज़</label>
+          <select id="vidVoice">
+            <option value="male" selected>Madhur (पुरुष आवाज़)</option>
+            <option value="female">Swara (महिला आवाज़)</option>
+          </select>
+        </div>
+        <div>
+          <label for="vidScenes">सीन संख्या (Topic Mode में)</label>
+          <input id="vidScenes" type="text" value="8" />
+        </div>
+      </div>
+
+      <label class="check"><input id="gpuImgToggle" type="checkbox" checked /> GPU इमेज जनरेशन चालू रखें (बंद करने पर तेज़ कार्ड बनेंगे)</label>
+      <label class="check"><input id="burnSubToggle" type="checkbox" /> हिंदी सबटाइटल्स वीडियो पर चिपकाएं (ऑफ रखने पर अलग .srt मिलेगा)</label>
+
+      <div class="row">
+        <button id="renderBtn" type="button">GPU पर वीडियो रेंडर शुरू करें</button>
+      </div>
+      <div id="renderStatus" class="sub" style="margin-top:10px;">अभी कोई रेंडर जॉब चालू नहीं है।</div>
+      <pre id="renderLogs" style="display:none; max-height:180px; overflow:auto;"></pre>
+      <div class="row" id="downloadRow" style="display:none;">
+        <button id="dlVideoBtn" class="secondary" type="button">MP4 डाउनलोड</button>
+        <button id="dlSrtBtn" class="secondary" type="button">SRT डाउनलोड</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2,000 एजेंट्स खोजें</h2>
+      <div class="row">
+        <input id="searchInput" type="text" placeholder="जैसे: python, video, हिंदी, security, bug" />
+        <button id="searchBtn" class="secondary" type="button">खोजें</button>
+      </div>
+      <div id="searchResults" class="list"></div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const savedUrl = localStorage.getItem("myra_api_url") || "";
+    if (savedUrl) $("apiUrl").value = savedUrl;
+
+    function getBaseUrl() {
+      const url = $("apiUrl").value.trim().replace(/\/+$/, "");
+      if (url) localStorage.setItem("myra_api_url", url);
+      return url;
+    }
+
+    function authHeaders(extra = {}) {
+      const token = $("apiToken") ? $("apiToken").value.trim() : "";
+      if (token) return { ...extra, "X-MYRA-Token": token };
+      return { ...extra };
+    }
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    $("checkBtn").addEventListener("click", async () => {
+      const base = getBaseUrl();
+      if (!base) { $("healthText").textContent = "पहले सही Backend URL डालें।"; return; }
+      $("healthText").textContent = "जांच हो रही है...";
+      try {
+        const res = await fetch(`${base}/health`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        const apiState = data.api_configured ? "Live API तैयार" : "Plan-Only मोड (AI_API_KEY सेट नहीं)";
+        const gpuName = data.gpu && data.gpu.gpu_name ? ` • GPU: ${data.gpu.gpu_name}` : "";
+        $("healthText").textContent = `कनेक्टेड: ${data.total_agents} एजेंट्स लोड • ${apiState}${gpuName}`;
+      } catch (err) {
+        $("healthText").textContent = `कनेक्शन एरर: ${err.message}`;
+      }
+    });
+
+    $("runBtn").addEventListener("click", async () => {
+      const base = getBaseUrl();
+      const task = $("taskInput").value.trim();
+      if (!base) { alert("पहले Backend API URL डालें।"); return; }
+      if (task.length < 3) { alert("कृपया कम से कम छोटा लक्ष्य लिखें।"); return; }
+
+      $("runBtn").disabled = true;
+      $("runBtn").textContent = "मायरा काम कर रही है...";
+      $("resultCard").style.display = "block";
+      $("agentList").innerHTML = "";
+      $("finalOutput").textContent = "2,000 एजेंट्स में से सही टीम चुनी जा रही है...";
+      $("qaBadge").className = "badge";
+      $("qaBadge").textContent = "RUNNING";
+
+      try {
+        const res = await fetch(`${base}/run`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            task,
+            max_agents: Number($("agentCount").value),
+            plan_only: $("runMode").value === "plan",
+            run_qa: $("qaToggle").checked,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+        const verdict = (data.qa && data.qa.verdict) || "SKIPPED";
+        $("qaBadge").textContent = data.qa && data.qa.fix_applied ? `${verdict} (AUTO-FIXED)` : `QA: ${verdict}`;
+        $("qaBadge").className = "badge " + (verdict === "PASS" ? "ok" : verdict === "FAIL" ? "err" : "warn");
+
+        (data.selected_agents || []).forEach((a) => {
+          const item = el("div", "item");
+          item.appendChild(el("strong", "", `${a.id} • ${a.role.toUpperCase()} — ${a.domain}.${a.specialty}`));
+          item.appendChild(el("div", "sub", a.subtask || ""));
+          $("agentList").appendChild(item);
+        });
+
+        $("finalOutput").textContent = data.final_output || "";
+      } catch (err) {
+        $("qaBadge").className = "badge err";
+        $("qaBadge").textContent = "ERROR";
+        $("finalOutput").textContent = `त्रुटि: ${err.message}`;
+      } finally {
+        $("runBtn").disabled = false;
+        $("runBtn").textContent = "मायरा को चलाएँ";
+      }
+    });
+
+    $("copyBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText($("finalOutput").textContent);
+        $("copyBtn").textContent = "कॉपी हुआ";
+        setTimeout(() => { $("copyBtn").textContent = "कॉपी"; }, 1200);
+      } catch {
+        alert("टेक्स्ट चुनकर कॉपी करें।");
+      }
+    });
+
+    let pollTimer = null;
+    let currentJobId = "";
+
+    async function downloadArtifact(kind) {
+      const base = getBaseUrl();
+      if (!base || !currentJobId) return;
+      try {
+        const res = await fetch(`${base}/render/download/${currentJobId}?kind=${kind}`, {
+          headers: authHeaders(),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = kind === "video" ? `myra_${currentJobId}.mp4` : `myra_${currentJobId}.srt`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+      } catch (err) {
+        alert(`डाउनलोड एरर: ${err.message} (बड़े वीडियो सीधे Google Drive → MYRA_Output से खोलें।)`);
+      }
+    }
+
+    $("dlVideoBtn").addEventListener("click", () => downloadArtifact("video"));
+    $("dlSrtBtn").addEventListener("click", () => downloadArtifact("srt"));
+
+    function startPolling(jobId) {
+      if (pollTimer) clearInterval(pollTimer);
+      currentJobId = jobId;
+      pollTimer = setInterval(async () => {
+        const base = getBaseUrl();
+        try {
+          const res = await fetch(`${base}/render/status/${jobId}`, { headers: authHeaders() });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+          $("renderStatus").textContent =
+            `जॉब ${jobId} • ${data.status.toUpperCase()} (${data.progress}%) — ${data.message}`;
+          $("renderLogs").style.display = "block";
+          $("renderLogs").textContent = (data.logs || []).join("\n");
+
+          if (data.status === "done") {
+            clearInterval(pollTimer);
+            $("renderBtn").disabled = false;
+            $("downloadRow").style.display = "flex";
+          } else if (data.status === "error") {
+            clearInterval(pollTimer);
+            $("renderBtn").disabled = false;
+          }
+        } catch (err) {
+          $("renderStatus").textContent = `स्टेटस एरर: ${err.message}`;
+        }
+      }, 4000);
+    }
+
+    $("renderBtn").addEventListener("click", async () => {
+      const base = getBaseUrl();
+      const text = $("vidInput").value.trim();
+      if (!base) { alert("पहले Backend API URL (Colab Cloudflare URL) डालें।"); return; }
+      if (text.length < 5) { alert("कृपया कहानी की स्क्रिप्ट या टॉपिक लिखें।"); return; }
+
+      $("renderBtn").disabled = true;
+      $("downloadRow").style.display = "none";
+      $("renderLogs").style.display = "none";
+      $("renderStatus").textContent = "Colab GPU को जॉब भेजा जा रहा है...";
+
+      try {
+        const res = await fetch(`${base}/render/start`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({
+            title: $("vidTitle").value.trim() || "MYRA Hindi Story",
+            topic_or_script: text,
+            mode: $("vidMode").value,
+            aspect_ratio: $("vidRatio").value,
+            voice_gender: $("vidVoice").value,
+            target_scenes: Math.max(1, Math.min(60, Number($("vidScenes").value) || 8)),
+            use_gpu_images: $("gpuImgToggle").checked,
+            burn_subtitles: $("burnSubToggle").checked,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        $("renderStatus").textContent = `जॉब शुरू हुआ: ${data.job_id} (Drive पथ: ${data.output_dir})`;
+        startPolling(data.job_id);
+      } catch (err) {
+        $("renderStatus").textContent = `एरर: ${err.message}`;
+        $("renderBtn").disabled = false;
+      }
+    });
+
+    $("searchBtn").addEventListener("click", async () => {
+      const base = getBaseUrl();
+      if (!base) { alert("पहले Backend API URL डालें।"); return; }
+      const q = encodeURIComponent($("searchInput").value.trim());
+      $("searchResults").innerHTML = "";
+      try {
+        const res = await fetch(`${base}/agents?q=${q}&limit=15`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+        (data.agents || []).forEach((a) => {
+          const item = el("div", "item");
+          item.appendChild(el("strong", "", `${a.id} (${a.role})`));
+          item.appendChild(el("div", "sub", `${a.domain} • ${a.specialty}`));
+          $("searchResults").appendChild(item);
+        });
+      } catch (err) {
+        $("searchResults").appendChild(el("div", "item", `एरर: ${err.message}`));
+      }
+    });
+  </script>
+</body>
+</html>
