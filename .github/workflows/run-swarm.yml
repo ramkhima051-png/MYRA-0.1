@@ -1,0 +1,74 @@
+name: MYRA 2000-Agent Swarm
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "MYRA ke liye mukhya kaam (task)"
+        required: true
+        type: string
+        default: "Ek mobile-friendly FastAPI app design karo jisme auto bug testing ho"
+      max_agents:
+        description: "Chune jane wale agents (1-10)"
+        required: true
+        type: string
+        default: "5"
+      plan_only:
+        description: "Sirf 2000 me se agent plan test karein (true/false)"
+        required: true
+        type: boolean
+        default: true
+
+jobs:
+  run-swarm:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Syntax check all Python files
+        run: python -m py_compile build_registry.py swarm_engine.py app.py
+
+      - name: Build and verify 2000-agent registry
+        run: |
+          python build_registry.py
+          python -c "import json; d=json.load(open('data/agents_2000.json', encoding='utf-8')); assert d['total_agents']==2000 and len(d['agents'])==2000; print('VERIFIED: 2000 agents ready')"
+
+      - name: Run MYRA Swarm
+        env:
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AI_BASE_URL: ${{ secrets.AI_BASE_URL }}
+          AI_MODEL: ${{ secrets.AI_MODEL }}
+          SWARM_TASK: ${{ github.event.inputs.task || 'YouTube Hindi story automation pipeline design aur security QA' }}
+          SWARM_MAX_AGENTS: ${{ github.event.inputs.max_agents || '5' }}
+          SWARM_PLAN_ONLY: ${{ github.event_name == 'workflow_dispatch' && !inputs.plan_only && 'false' || 'true' }}
+        run: |
+          if [ "$SWARM_PLAN_ONLY" = "true" ]; then
+            python swarm_engine.py --task "$SWARM_TASK" --max-agents "$SWARM_MAX_AGENTS" --plan-only --json-out last_run.json | tee report.txt
+          else
+            python swarm_engine.py --task "$SWARM_TASK" --max-agents "$SWARM_MAX_AGENTS" --json-out last_run.json | tee report.txt
+          fi
+          {
+            echo "## MYRA 2000-Agent Swarm Report"
+            echo '```text'
+            cat report.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: myra-last-run
+          path: |
+            last_run.json
+            data/agents_2000.json
